@@ -33,7 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;t
 <div class="card"><h2>Calls by hour of day</h2><div class="sc"><svg id="hr"></svg></div><div class="lg" id="hl"></div></div>
 <div class="card"><h2>Calls by weekday</h2><div class="sc"><svg id="dw"></svg></div></div>
 </div>
-<div class="card" style="margin-top:14px"><h2>Answered vs missed — office hours vs outside office hours</h2><div class="sc"><svg id="om"></svg></div><div class="lg"><span><i style="background:#2563eb"></i>Answered</span><span><i style="background:#0ea5e9"></i>Agent missed</span><span><i style="background:#ef4444"></i>IVR drop (dropped while waiting)</span><span>Missed = Agent missed + IVR drop · IVR resolved excluded</span></div></div>
+<div class="card" style="margin-top:14px"><h2>Answered vs missed — office hours vs outside office hours</h2><div class="sc"><svg id="om"></svg></div><div class="lg"><span><i style="background:#2563eb"></i>Answered</span><span><i style="background:#0ea5e9"></i>Agent missed</span><span>Missed = Agent missed only · IVR drop and IVR resolved excluded</span></div></div>
 <div class="card" style="margin-top:14px"><h2>IVR-wise breakdown</h2><div class="sc"><table id="tb"></table></div></div>
 <div class="note"><b>How calls were classified (from your CDR):</b> <b>Answered / Agent Missed</b> = Status when an agent was rung. Calls that never reached an agent are split into <b>IVR Drop</b> = calls that ended while <i>waiting</i> in a department IVR queue (Wait menu), and <b>IVR Resolved</b> = all other no-agent calls (Payment IVR closed by system, Language menu, Before IVR, Problem menu). Office hours = Mon–Fri 10:00–19:00; Sat/Sun count as outside.</div>
 </div>
@@ -42,7 +42,7 @@ const D={"total": 831, "cat": {"Wait menu": {"all": 276, "in": 152, "out": 124},
 const T=D.total,c=D.cat,A=k=>c[k].all,I=k=>c[k].in,O=k=>c[k].out,P=(n,t=T)=>(100*n/t).toFixed(1)+'%';
 const ivrDrop=['Before IVR','Language menu','Problem menu','Wait menu'],sum=(ks,f)=>ks.reduce((s,k)=>s+f(k),0);
 const drop=A('Wait menu'),agent=A('Answered')+A('Agent Missed'),res=A('IVR Resolved')+A('Language menu')+A('Before IVR')+A('Problem menu');
-const lostAll=drop+A('Agent Missed'),lostIn=I('Wait menu')+I('Agent Missed'),lostOut=lostAll-lostIn;
+const lostAll=A('Agent Missed'),lostIn=I('Agent Missed'),lostOut=lostAll-lostIn;
 const $=id=>document.getElementById(id),E=(t,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
 $('sub').textContent=D.range+' · '+T+' inbound calls · '+D.uniq+' unique callers';
 const kp=[['Total calls',T,'',''],['IVR resolved',res,P(res),C['IVR Resolved']],['IVR drop',drop,P(drop),C['Wait menu']],['Agent handled',agent,P(agent),C['Answered']],['Answered by agent',A('Answered'),P(A('Answered'),agent)+' of agent calls',C['Answered']],['Agent missed',A('Agent Missed'),P(A('Agent Missed'),agent)+' of agent calls',C['Agent Missed']],['Lost in office hrs',lostIn,P(lostIn,lostAll)+' of lost',C['Wait menu']],['Lost outside hrs',lostOut,P(lostOut,lostAll)+' of lost',C['Language menu']]];
@@ -78,7 +78,7 @@ lay(items,0,0,W,H)})();
 const bar=(rows,max)=>rows.map(r=>`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${r[0]}</span><span><b>${r[1]}</b> <span style="color:var(--mu)">${r[2]||''}</span></span></div><div style="height:9px;background:var(--bd);border-radius:5px;margin-top:3px"><div style="height:9px;width:${100*r[1]/max}%;background:${r[3]};border-radius:5px"></div></div></div>`).join('');
 const lostK=['Before IVR','Language menu','Problem menu','Wait menu'],L4=sum(lostK,A);
 $('lost').innerHTML=bar(lostK.map(k=>[k,A(k),P(A(k),L4)+' of IVR exits',C[k]]),Math.max(...lostK.map(A)))+`<div class="note">Biggest leak: <b>${lostK.sort((a,b)=>A(b)-A(a))[0]}</b>. Customers abandoning at the language menu never reach a problem menu or queue.</div>`;
-const rowsOH=[['Lost in office hrs (IVR drop + agent missed)',lostIn,P(lostIn,lostAll),C['Wait menu']],['Lost outside office hrs',lostOut,P(lostOut,lostAll),C['Language menu']],['IVR drop in office hrs',I('Wait menu'),'',C['Problem menu']],['IVR drop outside hrs',O('Wait menu'),'',C['Before IVR']],['Agent missed in office hrs',I('Agent Missed'),'',C['Agent Missed']],['Agent missed outside hrs',O('Agent Missed'),'',C['Answered']]];
+const rowsOH=[['Lost in office hrs (agent missed)',lostIn,P(lostIn,lostAll),C['Wait menu']],['Lost outside office hrs (agent missed)',lostOut,P(lostOut,lostAll),C['Language menu']]];
 $('oh').innerHTML=bar(rowsOH,lostAll);
 $('ag').innerHTML=bar([['Answered',A('Answered'),P(A('Answered'),agent),C['Answered']],['Agent Missed / dropped',A('Agent Missed'),P(A('Agent Missed'),agent),C['Agent Missed']]],agent)+`<div class="note">Answered: ${I('Answered')} in office hrs, ${O('Answered')} outside. Missed: ${I('Agent Missed')} in office hrs, ${O('Agent Missed')} outside. All agent-handled calls were routed to one agent (Sayeedur Rahman).</div>`;
 // stacked charts
@@ -89,12 +89,12 @@ stack('hr',D.hour.map(r=>({...r,h:r.h+':00'.slice(0,0)})),'h',640,260);stack('dw
 $('hl').innerHTML=Object.keys(C).map(k=>`<span><i style="background:${C[k]}"></i>${k}</span>`).join('')+'<span>Office hrs = 10–19, Mon–Fri</span>';
 (function(){const s=$('om'),vw=640,vh=300,ch=230,top=30;s.setAttribute('viewBox',`0 0 ${vw} ${vh}`);s.style.width='100%';s.style.minWidth='420px';
 const g=[['Office hours (Mon–Fri 10–7)','in'],['Outside office hours','out']];
-const vals=g.map(([n,f])=>({n,a:c['Answered'][f],am:c['Agent Missed'][f],id:c['Wait menu'][f]}));
-const m=Math.max(...vals.map(v=>Math.max(v.a,v.am+v.id)))*1.1;
+const vals=g.map(([n,f])=>({n,a:c['Answered'][f],am:c['Agent Missed'][f]}));
+const m=Math.max(...vals.map(v=>Math.max(v.a,v.am)))*1.1;
 for(let i=0;i<=4;i++){const y=top+ch-ch*i/4;E('line',{x1:44,x2:vw-10,y1:y,y2:y,stroke:'#8884','stroke-width':.5},s);const t=E('text',{x:38,y:y+3,'text-anchor':'end','font-size':10},s);t.textContent=Math.round(m*i/4)}
 const gw=(vw-60)/2,bw=70;
 vals.forEach((v,i)=>{const cx=50+gw*i+gw/2;
-const bars=[[cx-bw-8,[['#2563eb',v.a]],v.a,'Answered'],[cx+8,[['#0ea5e9',v.am],['#ef4444',v.id]],v.am+v.id,'Missed']];
+const bars=[[cx-bw-8,[['#2563eb',v.a]],v.a,'Answered'],[cx+8,[['#0ea5e9',v.am]],v.am,'Missed']];
 bars.forEach(([x,segs,tot,lb])=>{let y=top+ch;segs.forEach(([col,val])=>{const h=ch*val/m;if(h>0){y-=h;E('rect',{x,y,width:bw,height:h,fill:col,rx:2},s);if(h>16){const t=E('text',{x:x+bw/2,y:y+h/2+4,'text-anchor':'middle','font-size':11,'font-weight':700},s);t.style.fill='#fff';t.textContent=val}}});
 const t=E('text',{x:x+bw/2,y:y-6,'text-anchor':'middle','font-size':12,'font-weight':700},s);t.textContent=tot;
 const l=E('text',{x:x+bw/2,y:top+ch+16,'text-anchor':'middle','font-size':11},s);l.textContent=lb});
