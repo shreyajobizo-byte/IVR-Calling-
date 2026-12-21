@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Call Flow Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f7f9;--card:#fff;--tx:#1a1d23;--mu:#6b7280;--bd:#e5e7eb;--res:#16a34a;--lang:#f59e0b;--prob:#f97316;--wait:#ef4444;--pre:#a855f7;--ans:#2563eb;--am:#0ea5e9;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#181b21;--tx:#e8eaed;--mu:#9aa1ad;--bd:#2a2e36;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#181b21;--tx:#e8eaed;--mu:#9aa1ad;--bd:#2a2e36;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+.w{max-width:1180px;margin:auto}h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px}.sub{color:var(--mu);font-size:13px;margin:2px 0 18px}
+.g{display:grid;gap:14px}.k{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px}.c2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));margin-top:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;min-width:0}
+.kv{font-size:26px;font-weight:700}.kl{color:var(--mu);font-size:12px}.ks{font-size:12px;margin-top:2px}
+.sc{overflow-x:auto}svg{display:block}svg text{fill:var(--tx);font-family:inherit}
+#tm{position:relative;height:300px}.tmc{position:absolute;border-radius:8px;color:#fff;padding:8px 10px;overflow:hidden;border:2px solid var(--card)}
+.tmc b{display:block;font-size:13px}.tmc span{font-size:12px;opacity:.92}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--bd)}th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:600}
+.lg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mu);margin-top:8px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.note{font-size:12px;color:var(--mu);margin-top:14px;line-height:1.6}
+</style></head><body><div class="w">
+<h1>Inbound Call Flow Dashboard</h1><div class="sub" id="sub"></div>
+<div class="g k" id="kpi"></div>
+<div class="card"><h2>Call flow tree — where every call ends up</h2><div class="sc"><svg id="tree"></svg></div>
+<div class="lg">Each leaf: total · in office hrs (Mon–Fri 10–7) / outside</div></div>
+<div class="g c2">
+<div class="card"><h2>Treemap — share of total calls</h2><div id="tm"></div></div>
+<div class="card"><h2>Where calls are lost (IVR)</h2><div id="lost"></div></div>
+</div>
+<div class="g c2">
+<div class="card"><h2>Office hours vs outside hours</h2><div id="oh"></div></div>
+<div class="card"><h2>Agent-handled outcome</h2><div id="ag"></div></div>
+</div>
+<div class="g c2">
+<div class="card"><h2>Calls by hour of day</h2><div class="sc"><svg id="hr"></svg></div><div class="lg" id="hl"></div></div>
+<div class="card"><h2>Calls by weekday</h2><div class="sc"><svg id="dw"></svg></div></div>
+</div>
+<div class="card" style="margin-top:14px"><h2>Answered vs missed — office hours vs outside office hours</h2><div class="sc"><svg id="om"></svg></div><div class="lg"><span><i style="background:#2563eb"></i>Answered</span><span><i style="background:#0ea5e9"></i>Agent missed</span><span><i style="background:#ef4444"></i>IVR drop (dropped while waiting)</span><span>Missed = Agent missed + IVR drop · IVR resolved excluded</span></div></div>
+<div class="card" style="margin-top:14px"><h2>IVR-wise breakdown</h2><div class="sc"><table id="tb"></table></div></div>
+<div class="note"><b>How calls were classified (from your CDR):</b> <b>Answered / Agent Missed</b> = Status when an agent was rung. Calls that never reached an agent are split into <b>IVR Drop</b> = calls that ended while <i>waiting</i> in a department IVR queue (Wait menu), and <b>IVR Resolved</b> = all other no-agent calls (Payment IVR closed by system, Language menu, Before IVR, Problem menu). Office hours = Mon–Fri 10:00–19:00; Sat/Sun count as outside.</div>
+</div>
+<script>
+const D={"total": 1496, "cat": {"Wait menu": {"all": 450, "in": 282, "out": 168}, "IVR Resolved": {"all": 283, "in": 223, "out": 60}, "Agent Missed": {"all": 198, "in": 107, "out": 91}, "Answered": {"all": 193, "in": 185, "out": 8}, "Language menu": {"all": 186, "in": 142, "out": 44}, "Before IVR": {"all": 106, "in": 88, "out": 18}, "Problem menu": {"all": 80, "in": 60, "out": 20}}, "hour": [{"h": 0, "Wait menu": 0, "IVR Resolved": 0, "Agent Missed": 0, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 1, "Wait menu": 2, "IVR Resolved": 1, "Agent Missed": 0, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 2, "Wait menu": 0, "IVR Resolved": 0, "Agent Missed": 0, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 3, "Wait menu": 0, "IVR Resolved": 0, "Agent Missed": 0, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 4, "Wait menu": 0, "IVR Resolved": 0, "Agent Missed": 0, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 5, "Wait menu": 0, "IVR Resolved": 0, "Agent Missed": 0, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 6, "Wait menu": 0, "IVR Resolved": 0, "Agent Missed": 0, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 7, "Wait menu": 2, "IVR Resolved": 1, "Agent Missed": 1, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 8, "Wait menu": 9, "IVR Resolved": 6, "Agent Missed": 3, "Answered": 0, "Language menu": 3, "Before IVR": 0, "Problem menu": 0}, {"h": 9, "Wait menu": 29, "IVR Resolved": 11, "Agent Missed": 17, "Answered": 3, "Language menu": 7, "Before IVR": 6, "Problem menu": 6}, {"h": 10, "Wait menu": 51, "IVR Resolved": 28, "Agent Missed": 27, "Answered": 16, "Language menu": 8, "Before IVR": 11, "Problem menu": 8}, {"h": 11, "Wait menu": 47, "IVR Resolved": 42, "Agent Missed": 19, "Answered": 35, "Language menu": 20, "Before IVR": 9, "Problem menu": 7}, {"h": 12, "Wait menu": 30, "IVR Resolved": 32, "Agent Missed": 21, "Answered": 24, "Language menu": 17, "Before IVR": 8, "Problem menu": 7}, {"h": 13, "Wait menu": 44, "IVR Resolved": 21, "Agent Missed": 16, "Answered": 19, "Language menu": 18, "Before IVR": 5, "Problem menu": 8}, {"h": 14, "Wait menu": 30, "IVR Resolved": 23, "Agent Missed": 11, "Answered": 13, "Language menu": 20, "Before IVR": 10, "Problem menu": 4}, {"h": 15, "Wait menu": 68, "IVR Resolved": 38, "Agent Missed": 15, "Answered": 33, "Language menu": 28, "Before IVR": 26, "Problem menu": 10}, {"h": 16, "Wait menu": 39, "IVR Resolved": 30, "Agent Missed": 22, "Answered": 27, "Language menu": 28, "Before IVR": 12, "Problem menu": 12}, {"h": 17, "Wait menu": 30, "IVR Resolved": 20, "Agent Missed": 10, "Answered": 13, "Language menu": 13, "Before IVR": 9, "Problem menu": 6}, {"h": 18, "Wait menu": 33, "IVR Resolved": 16, "Agent Missed": 11, "Answered": 5, "Language menu": 13, "Before IVR": 7, "Problem menu": 6}, {"h": 19, "Wait menu": 15, "IVR Resolved": 5, "Agent Missed": 11, "Answered": 4, "Language menu": 4, "Before IVR": 1, "Problem menu": 4}, {"h": 20, "Wait menu": 7, "IVR Resolved": 6, "Agent Missed": 6, "Answered": 0, "Language menu": 5, "Before IVR": 2, "Problem menu": 2}, {"h": 21, "Wait menu": 6, "IVR Resolved": 0, "Agent Missed": 5, "Answered": 1, "Language menu": 1, "Before IVR": 0, "Problem menu": 0}, {"h": 22, "Wait menu": 7, "IVR Resolved": 2, "Agent Missed": 2, "Answered": 0, "Language menu": 0, "Before IVR": 0, "Problem menu": 0}, {"h": 23, "Wait menu": 1, "IVR Resolved": 1, "Agent Missed": 1, "Answered": 0, "Language menu": 1, "Before IVR": 0, "Problem menu": 0}], "dow": [{"d": "Mon", "Answered": 47, "Language menu": 36, "Wait menu": 80, "Agent Missed": 31, "Before IVR": 38, "IVR Resolved": 67, "Problem menu": 16}, {"d": "Tue", "Answered": 43, "Language menu": 31, "Wait menu": 71, "Agent Missed": 22, "Before IVR": 14, "IVR Resolved": 58, "Problem menu": 13}, {"d": "Wed", "Answered": 31, "Language menu": 38, "Wait menu": 60, "Agent Missed": 21, "Before IVR": 17, "IVR Resolved": 48, "Problem menu": 16}, {"d": "Thu", "Answered": 34, "Language menu": 30, "Wait menu": 66, "Agent Missed": 32, "Before IVR": 19, "IVR Resolved": 39, "Problem menu": 11}, {"d": "Fri", "Answered": 38, "Language menu": 24, "Wait menu": 63, "Agent Missed": 34, "Before IVR": 9, "IVR Resolved": 40, "Problem menu": 14}, {"d": "Sat", "Answered": 0, "Language menu": 20, "Wait menu": 91, "Agent Missed": 50, "Before IVR": 9, "IVR Resolved": 24, "Problem menu": 8}, {"d": "Sun", "Answered": 0, "Language menu": 7, "Wait menu": 19, "Agent Missed": 8, "Before IVR": 0, "IVR Resolved": 7, "Problem menu": 2}], "daily": [], "ivr": [{"ivr": "ProfessionalIVRENGLISH", "n": 317, "Answered": 90, "Language menu": 0, "Wait menu": 140, "Agent Missed": 87, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "LanguageIVR", "n": 186, "Answered": 0, "Language menu": 186, "Wait menu": 0, "Agent Missed": 0, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "AppIssueIVRHindi", "n": 93, "Answered": 9, "Language menu": 0, "Wait menu": 64, "Agent Missed": 20, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "PaymentIVRHINDI", "n": 111, "Answered": 2, "Language menu": 0, "Wait menu": 2, "Agent Missed": 3, "Before IVR": 0, "IVR Resolved": 104, "Problem menu": 0}, {"ivr": "ProfessionalIVRHINDI", "n": 163, "Answered": 40, "Language menu": 0, "Wait menu": 90, "Agent Missed": 33, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "unknown", "n": 106, "Answered": 0, "Language menu": 0, "Wait menu": 0, "Agent Missed": 0, "Before IVR": 106, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "EnglishIVR", "n": 31, "Answered": 0, "Language menu": 0, "Wait menu": 0, "Agent Missed": 0, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 31}, {"ivr": "PaymentIVREnglish", "n": 207, "Answered": 14, "Language menu": 0, "Wait menu": 6, "Agent Missed": 8, "Before IVR": 0, "IVR Resolved": 179, "Problem menu": 0}, {"ivr": "SalesIVRHindi", "n": 83, "Answered": 20, "Language menu": 0, "Wait menu": 39, "Agent Missed": 24, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "AppIssueIVREnglish", "n": 81, "Answered": 7, "Language menu": 0, "Wait menu": 64, "Agent Missed": 10, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "SalesIVREnglish", "n": 54, "Answered": 11, "Language menu": 0, "Wait menu": 30, "Agent Missed": 13, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "HindiIVER", "n": 49, "Answered": 0, "Language menu": 0, "Wait menu": 0, "Agent Missed": 0, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 49}, {"ivr": "MarkINMarkOutIVRENGLISH", "n": 10, "Answered": 0, "Language menu": 0, "Wait menu": 10, "Agent Missed": 0, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}, {"ivr": "MarkINMarkOutIVRHindi", "n": 5, "Answered": 0, "Language menu": 0, "Wait menu": 5, "Agent Missed": 0, "Before IVR": 0, "IVR Resolved": 0, "Problem menu": 0}], "ag": {}, "uniq": 396, "range": "02 Nov \u2013 18 Dec 2026"};const C={'IVR Resolved':'#16a34a','Before IVR':'#a855f7','Language menu':'#f59e0b','Problem menu':'#f97316','Wait menu':'#ef4444','Answered':'#2563eb','Agent Missed':'#0ea5e9'};
+const T=D.total,c=D.cat,A=k=>c[k].all,I=k=>c[k].in,O=k=>c[k].out,P=(n,t=T)=>(100*n/t).toFixed(1)+'%';
+const ivrDrop=['Before IVR','Language menu','Problem menu','Wait menu'],sum=(ks,f)=>ks.reduce((s,k)=>s+f(k),0);
+const drop=A('Wait menu'),agent=A('Answered')+A('Agent Missed'),res=A('IVR Resolved')+A('Language menu')+A('Before IVR')+A('Problem menu');
+const lostAll=drop+A('Agent Missed'),lostIn=I('Wait menu')+I('Agent Missed'),lostOut=lostAll-lostIn;
+const $=id=>document.getElementById(id),E=(t,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+$('sub').textContent=D.range+' · '+T+' inbound calls · '+D.uniq+' unique callers';
+const kp=[['Total calls',T,'',''],['IVR resolved',res,P(res),C['IVR Resolved']],['IVR drop',drop,P(drop),C['Wait menu']],['Agent handled',agent,P(agent),C['Answered']],['Answered by agent',A('Answered'),P(A('Answered'),agent)+' of agent calls',C['Answered']],['Agent missed',A('Agent Missed'),P(A('Agent Missed'),agent)+' of agent calls',C['Agent Missed']],['Lost in office hrs',lostIn,P(lostIn,lostAll)+' of lost',C['Wait menu']],['Lost outside hrs',lostOut,P(lostOut,lostAll)+' of lost',C['Language menu']]];
+$('kpi').innerHTML=kp.map(k=>`<div class="card"><div class="kl">${k[0]}</div><div class="kv" ${k[3]?`style="color:${k[3]}"`:''}>${k[1]}</div><div class="ks" style="color:var(--mu)">${k[2]}</div></div>`).join('');
+// TREE
+(function(){const W=1100,H=500,s=$('tree');s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.style.minWidth='900px';s.style.width='100%';
+const lf=(k,l)=>({n:l||k,v:A(k),sub:`${I(k)} in / ${O(k)} out`,col:C[k]});
+const rk=['IVR Resolved','Language menu','Before IVR','Problem menu'],rn={'IVR Resolved':'Payment IVR (closed)'};
+const root={n:'Total calls',v:T,col:'#475569',kids:[
+{n:'IVR Resolved',v:res,col:C['IVR Resolved'],sub:`${sum(rk,I)} in / ${sum(rk,O)} out`,kids:rk.map(k=>lf(k,rn[k]))},
+{n:'IVR Drop (waiting)',v:drop,col:C['Wait menu'],sub:`${I('Wait menu')} in / ${O('Wait menu')} out`,kids:[lf('Wait menu')]},
+{n:'Agent Handled',v:agent,col:C['Answered'],sub:`${I('Answered')+I('Agent Missed')} in / ${O('Answered')+O('Agent Missed')} out`,kids:[lf('Answered'),lf('Agent Missed')]}]};
+const X=[10,290,620],NW=[170,170,200],ys=[];let leaves=[];
+const place=(n,d)=>{n.d=d;if(n.kids){n.kids.forEach(k=>place(k,d+1));n.y=(n.kids[0].y+n.kids[n.kids.length-1].y)/2}else{n.y=40+leaves.length*62;leaves.push(n)}};
+// leaf layout: group spacing
+let yy=30;const lay=(n,d)=>{n.d=d;if(n.kids){n.kids.forEach(k=>lay(k,d+1));n.y=(n.kids[0].y+n.kids[n.kids.length-1].y)/2}else{n.y=yy;yy+=64}};
+lay(root,0);
+const nodes=[],links=[];const walk=n=>{nodes.push(n);(n.kids||[]).forEach(k=>{links.push([n,k]);walk(k)})};walk(root);
+const xs=[10,250,520],w=[170,190,220];
+links.forEach(([a,b])=>{const x1=xs[a.d]+w[a.d],x2=xs[b.d],y1=a.y+22,y2=b.y+22,sw=Math.max(3,22*b.v/ (a.v));E('path',{d:`M${x1},${y1}C${(x1+x2)/2},${y1} ${(x1+x2)/2},${y2} ${x2},${y2}`,fill:'none',stroke:b.col,'stroke-opacity':.45,'stroke-width':Math.max(3,Math.min(26,b.v/T*90))},s)});
+nodes.forEach(n=>{const x=xs[n.d],ww=w[n.d];E('rect',{x,y:n.y,width:ww,height:44,rx:8,fill:n.col},s);
+const t=E('text',{x:x+10,y:n.y+18,fill:'#fff','font-size':13,'font-weight':700},s);t.style.fill='#fff';t.textContent=n.n+' · '+n.v+' ('+P(n.v)+')';
+const u=E('text',{x:x+10,y:n.y+35,'font-size':11},s);u.style.fill='#fff';u.textContent=n.sub||(n.d==0?D.range:'')});
+const lbl=['Level 1','Level 2: IVR outcome','Level 3: stage / agent result'];
+yy=0})();
+// TREEMAP
+(function(){const el=$('tm'),W=el.clientWidth||500,H=300;const items=Object.keys(C).map(k=>({k,v:A(k)})).sort((a,b)=>b.v-a.v);
+const lay=(its,x,y,w,h)=>{if(!its.length)return;if(its.length==1){put(its[0],x,y,w,h);return}const tot=its.reduce((s,i)=>s+i.v,0);let acc=0,i=0;while(i<its.length-1&&acc+its[i].v<=tot/2){acc+=its[i].v;i++}if(i==0){acc=its[0].v;i=1}
+const a=its.slice(0,i),b=its.slice(i),f=acc/tot;if(w>=h){lay(a,x,y,w*f,h);lay(b,x+w*f,y,w*(1-f),h)}else{lay(a,x,y,w,h*f);lay(b,x,y+h*f,w,h*(1-f))}};
+const put=(i,x,y,w,h)=>{const d=document.createElement('div');d.className='tmc';d.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${C[i.k]}`;d.innerHTML=`<b>${i.k}</b><span>${i.v} calls · ${P(i.v)}</span>`;el.appendChild(d)};
+lay(items,0,0,W,H)})();
+// bars helper
+const bar=(rows,max)=>rows.map(r=>`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${r[0]}</span><span><b>${r[1]}</b> <span style="color:var(--mu)">${r[2]||''}</span></span></div><div style="height:9px;background:var(--bd);border-radius:5px;margin-top:3px"><div style="height:9px;width:${100*r[1]/max}%;background:${r[3]};border-radius:5px"></div></div></div>`).join('');
+const lostK=['Before IVR','Language menu','Problem menu','Wait menu'],L4=sum(lostK,A);
+$('lost').innerHTML=bar(lostK.map(k=>[k,A(k),P(A(k),L4)+' of IVR exits',C[k]]),Math.max(...lostK.map(A)))+`<div class="note">Biggest leak: <b>${lostK.sort((a,b)=>A(b)-A(a))[0]}</b>. Customers abandoning at the language menu never reach a problem menu or queue.</div>`;
+const rowsOH=[['Lost in office hrs (IVR drop + agent missed)',lostIn,P(lostIn,lostAll),C['Wait menu']],['Lost outside office hrs',lostOut,P(lostOut,lostAll),C['Language menu']],['IVR drop in office hrs',I('Wait menu'),'',C['Problem menu']],['IVR drop outside hrs',O('Wait menu'),'',C['Before IVR']],['Agent missed in office hrs',I('Agent Missed'),'',C['Agent Missed']],['Agent missed outside hrs',O('Agent Missed'),'',C['Answered']]];
+$('oh').innerHTML=bar(rowsOH,lostAll);
+$('ag').innerHTML=bar([['Answered',A('Answered'),P(A('Answered'),agent),C['Answered']],['Agent Missed / dropped',A('Agent Missed'),P(A('Agent Missed'),agent),C['Agent Missed']]],agent)+`<div class="note">Answered: ${I('Answered')} in office hrs, ${O('Answered')} outside. Missed: ${I('Agent Missed')} in office hrs, ${O('Agent Missed')} outside. All agent-handled calls were routed to one agent (Sayeedur Rahman).</div>`;
+// stacked charts
+const stack=(id,data,key,vw,vh)=>{const s=$(id);s.setAttribute('viewBox',`0 0 ${vw} ${vh}`);s.style.width='100%';s.style.minWidth='420px';const ks=Object.keys(C),m=Math.max(...data.map(r=>ks.reduce((a,k)=>a+r[k],0))),bw=(vw-40)/data.length,ch=vh-40;
+for(let g=0;g<=4;g++){const y=10+ch-ch*g/4;E('line',{x1:34,x2:vw,y1:y,y2:y,stroke:'#8884','stroke-width':.5},s);const t=E('text',{x:30,y:y+3,'text-anchor':'end','font-size':9},s);t.textContent=Math.round(m*g/4)}
+data.forEach((r,i)=>{let y=10+ch;ks.forEach(k=>{const h=ch*r[k]/m;if(h>0){y-=h;E('rect',{x:38+i*bw+2,y,width:bw-4,height:h,fill:C[k]},s)}});const t=E('text',{x:38+i*bw+bw/2,y:vh-8,'text-anchor':'middle','font-size':10},s);t.textContent=r[key]})};
+stack('hr',D.hour.map(r=>({...r,h:r.h+':00'.slice(0,0)})),'h',640,260);stack('dw',D.dow,'d',460,260);
+$('hl').innerHTML=Object.keys(C).map(k=>`<span><i style="background:${C[k]}"></i>${k}</span>`).join('')+'<span>Office hrs = 10–19, Mon–Fri</span>';
+(function(){const s=$('om'),vw=640,vh=300,ch=230,top=30;s.setAttribute('viewBox',`0 0 ${vw} ${vh}`);s.style.width='100%';s.style.minWidth='420px';
+const g=[['Office hours (Mon–Fri 10–7)','in'],['Outside office hours','out']];
+const vals=g.map(([n,f])=>({n,a:c['Answered'][f],am:c['Agent Missed'][f],id:c['Wait menu'][f]}));
+const m=Math.max(...vals.map(v=>Math.max(v.a,v.am+v.id)))*1.1;
+for(let i=0;i<=4;i++){const y=top+ch-ch*i/4;E('line',{x1:44,x2:vw-10,y1:y,y2:y,stroke:'#8884','stroke-width':.5},s);const t=E('text',{x:38,y:y+3,'text-anchor':'end','font-size':10},s);t.textContent=Math.round(m*i/4)}
+const gw=(vw-60)/2,bw=70;
+vals.forEach((v,i)=>{const cx=50+gw*i+gw/2;
+const bars=[[cx-bw-8,[['#2563eb',v.a]],v.a,'Answered'],[cx+8,[['#0ea5e9',v.am],['#ef4444',v.id]],v.am+v.id,'Missed']];
+bars.forEach(([x,segs,tot,lb])=>{let y=top+ch;segs.forEach(([col,val])=>{const h=ch*val/m;if(h>0){y-=h;E('rect',{x,y,width:bw,height:h,fill:col,rx:2},s);if(h>16){const t=E('text',{x:x+bw/2,y:y+h/2+4,'text-anchor':'middle','font-size':11,'font-weight':700},s);t.style.fill='#fff';t.textContent=val}}});
+const t=E('text',{x:x+bw/2,y:y-6,'text-anchor':'middle','font-size':12,'font-weight':700},s);t.textContent=tot;
+const l=E('text',{x:x+bw/2,y:top+ch+16,'text-anchor':'middle','font-size':11},s);l.textContent=lb});
+const n=E('text',{x:cx,y:vh-8,'text-anchor':'middle','font-size':12,'font-weight':600},s);n.textContent=v.n})})();
+const cols=['IVR Resolved','Before IVR','Language menu','Problem menu','Wait menu','Answered','Agent Missed'];
+$('tb').innerHTML='<tr><th>IVR</th><th>Calls</th>'+cols.map(k=>`<th>${k}</th>`).join('')+'</tr>'+D.ivr.sort((a,b)=>b.n-a.n).map(r=>`<tr><td>${r.ivr}</td><td><b>${r.n}</b></td>${cols.map(k=>`<td>${r[k]||'–'}</td>`).join('')}</tr>`).join('');
+</script></body></html>
